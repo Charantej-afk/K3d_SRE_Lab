@@ -1,13 +1,5 @@
-# ------- Cluster Architecture (SingleBinary Mode) -------
-# deploymentMode: SingleBinary runs all Loki components (ingester, querier,
-# distributor, compactor) in a single pod instead of distributed microservices.
 deploymentMode: SingleBinary
 
-# ------- Loki Engine, Schema & Storage Configuration -------
-# auth_enabled: false disables multi-tenant X-Scope-OrgID headers for local lab use.
-# useTestSchema: true satisfies chart schema validation for ephemeral lab testing.
-# commonConfig.replication_factor: 1 writes a single replica of log chunks.
-# storage.type: filesystem stores chunks and index files on local disk instead of object storage.
 loki:
   auth_enabled: false
   useTestSchema: true
@@ -15,11 +7,23 @@ loki:
     replication_factor: 1
   storage:
     type: filesystem
+    bucketNames:
+      chunks: chunks
+      ruler: ruler
+      admin: admin
+  schemaConfig:
+    configs:
+      - from: "2024-04-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: index_
+          period: 24h
+  service:
+    port: 80
+    targetPort: 3100
 
-# ------- SingleBinary Pod, Persistence & Writable Paths -------
-# singleBinary.replicas: 1 keeps Loki at one pod (loki-0) for minimal resource usage.
-# singleBinary.persistence.enabled: false uses ephemeral storage (logs are lost on pod restart/delete).
-# extraVolumes / extraVolumeMounts give /var/loki a writable emptyDir on a read-only rootfs.
 singleBinary:
   replicas: 1
   persistence:
@@ -31,9 +35,6 @@ singleBinary:
     - name: loki-data
       mountPath: /var/loki
 
-# ------- Disabled Extra Chart Components & Canary-Dependent Tests -------
-# Disabling gateway and lokiCanary keeps Loki to the single loki-0 pod.
-# test.enabled: false prevents Helm test validation from requiring lokiCanary.
 gateway:
   enabled: false
 lokiCanary:
@@ -41,8 +42,6 @@ lokiCanary:
 test:
   enabled: false
 
-# ------- Disabled Distributed Microservice Tiers -------
-# Setting read, write, and backend replicas to 0 prevents extra component pods from starting.
 read:
   replicas: 0
 write:
@@ -50,17 +49,7 @@ write:
 backend:
   replicas: 0
 
-# ------- Disabled Cache Tiers -------
-# Disabling chunksCache and resultsCache avoids deploying extra cache pods in the lab.
 chunksCache:
   enabled: false
 resultsCache:
   enabled: false
-
-# ------- Loki Service Port Mapping (Port 80 -> Container 3100) -------
-# Exposes port 80 on the Service while forwarding to Loki's HTTP port 3100,
-# allowing URLs without an explicit :3100 port suffix.
-loki:
-  service:
-    port: 80
-    targetPort: 3100
